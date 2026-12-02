@@ -628,6 +628,44 @@ defmodule Sippet.URI do
   defdelegate to_string(uri), to: String.Chars.Sippet.URI
 
   @doc """
+  Returns the iodata representation of the given `Sippet.URI` struct.
+
+  Same bytes as `to_string/1`, without building intermediate binaries.
+
+  ## Examples
+
+      iex> Sippet.URI.to_iodata(Sippet.URI.parse!("sip:foo@[::1]:5070;lr")) |> IO.iodata_to_binary()
+      "sip:foo@[::1]:5070;lr"
+
+  """
+  @spec to_iodata(t) :: iodata
+  def to_iodata(%{scheme: scheme, port: port, parameters: parameters, headers: headers} = uri) do
+    # The default port of the scheme is omitted.
+    port = if scheme && default_port(scheme) === port, do: nil, else: port
+
+    [
+      if(scheme, do: [scheme, ?:], else: ""),
+      authority_iodata(uri, port),
+      parameters || "",
+      headers || ""
+    ]
+  end
+
+  defp authority_iodata(%{host: nil, authority: authority}, _port), do: authority || ""
+
+  defp authority_iodata(%{host: host, userinfo: userinfo}, port) do
+    [
+      if(userinfo, do: [userinfo, ?@], else: ""),
+      # According to the grammar at
+      # https://tools.ietf.org/html/rfc3986#appendix-A, a "host" can have a
+      # colon in it only if it's an IPv6 or "IPvFuture" address), so if there's
+      # a colon in the host we can safely surround it with [].
+      if(String.contains?(host, ":"), do: [?[, host, ?]], else: host),
+      if(port, do: [?:, Integer.to_string(port)], else: "")
+    ]
+  end
+
+  @doc """
   Checks whether two SIP-URIs are equivalent.
 
   This function follows the RFC 3261 rules specified in section 19.1.4.
@@ -769,33 +807,5 @@ defmodule Sippet.URI do
 end
 
 defimpl String.Chars, for: Sippet.URI do
-  def to_string(%{scheme: scheme, port: port, parameters: parameters, headers: headers} = uri) do
-    uri =
-      case scheme && Sippet.URI.default_port(scheme) do
-        ^port -> %{uri | port: nil}
-        _ -> uri
-      end
-
-    # Based on http://tools.ietf.org/html/rfc3986#section-5.3
-    authority = extract_authority(uri)
-
-    if(scheme, do: scheme <> ":", else: "") <>
-      if(authority, do: authority, else: "") <>
-      if(parameters, do: parameters, else: "") <>
-      if(headers, do: headers, else: "")
-  end
-
-  defp extract_authority(%{host: nil, authority: authority}) do
-    authority
-  end
-
-  defp extract_authority(%{host: host, userinfo: userinfo, port: port}) do
-    # According to the grammar at
-    # https://tools.ietf.org/html/rfc3986#appendix-A, a "host" can have a colon
-    # in it only if it's an IPv6 or "IPvFuture" address), so if there's a colon
-    # in the host we can safely surround it with [].
-    if(userinfo, do: userinfo <> "@", else: "") <>
-      if(String.contains?(host, ":"), do: "[" <> host <> "]", else: host) <>
-      if(port, do: ":" <> Integer.to_string(port), else: "")
-  end
+  def to_string(uri), do: uri |> Sippet.URI.to_iodata() |> IO.iodata_to_binary()
 end
