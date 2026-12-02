@@ -651,6 +651,11 @@ defmodule Sippet.URI do
     ]
   end
 
+  # Same as String.contains?(host, ":"), which compiles a pattern on each call.
+  defp has_colon?(<<?:, _::binary>>), do: true
+  defp has_colon?(<<_, rest::binary>>), do: has_colon?(rest)
+  defp has_colon?(<<>>), do: false
+
   defp authority_iodata(%{host: nil, authority: authority}, _port), do: authority || ""
 
   defp authority_iodata(%{host: host, userinfo: userinfo}, port) do
@@ -660,7 +665,7 @@ defmodule Sippet.URI do
       # https://tools.ietf.org/html/rfc3986#appendix-A, a "host" can have a
       # colon in it only if it's an IPv6 or "IPvFuture" address), so if there's
       # a colon in the host we can safely surround it with [].
-      if(String.contains?(host, ":"), do: [?[, host, ?]], else: host),
+      if(has_colon?(host), do: [?[, host, ?]], else: host),
       if(port, do: [?:, Integer.to_string(port)], else: "")
     ]
   end
