@@ -462,7 +462,7 @@ defmodule Sippet.URI do
         :error
 
       length ->
-        <<scheme::binary-size(length), ?:, rest::binary>> = string
+        <<scheme::binary-size(^length), ?:, rest::binary>> = string
         split_tail(scheme, rest, host_part_length(rest, 0))
     end
   end
@@ -481,7 +481,7 @@ defmodule Sippet.URI do
           0
 
         length ->
-          <<_::binary-size(length), ?@, host_part::binary>> = rest
+          <<_::binary-size(^length), ?@, host_part::binary>> = rest
 
           case host_part_length(host_part, 0) do
             0 -> 0
@@ -516,14 +516,14 @@ defmodule Sippet.URI do
   defp split_tail(_scheme, _rest, 0), do: :error
 
   defp split_tail(scheme, rest, authority_length) do
-    <<authority::binary-size(authority_length), tail::binary>> = rest
+    <<authority::binary-size(^authority_length), tail::binary>> = rest
 
     case length_until(tail, ??, 0) do
       length when length == byte_size(tail) ->
         {scheme, authority, empty_to_nil(tail), nil}
 
       length ->
-        <<parameters::binary-size(length), headers::binary>> = tail
+        <<parameters::binary-size(^length), headers::binary>> = tail
         headers = binary_part(headers, 0, length_until(headers, ?\n, 0))
         {scheme, authority, empty_to_nil(parameters), headers}
     end
@@ -545,7 +545,7 @@ defmodule Sippet.URI do
           {nil, authority}
 
         position ->
-          <<userinfo::binary-size(position), ?@, hostport::binary>> = authority
+          <<userinfo::binary-size(^position), ?@, hostport::binary>> = authority
           {empty_to_nil(userinfo), hostport}
       end
 
@@ -579,7 +579,7 @@ defmodule Sippet.URI do
         split_plain_host(hostport)
 
       length ->
-        <<host::binary-size(length + 2), rest::binary>> = hostport
+        <<host::binary-size(^length + 2), rest::binary>> = hostport
         {host, rest}
     end
   end
@@ -588,7 +588,7 @@ defmodule Sippet.URI do
 
   defp split_plain_host(hostport) do
     length = length_until(hostport, ?:, 0)
-    <<host::binary-size(length), rest::binary>> = hostport
+    <<host::binary-size(^length), rest::binary>> = hostport
     {host, rest}
   end
 
